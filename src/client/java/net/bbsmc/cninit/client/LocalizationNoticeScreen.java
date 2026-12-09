@@ -80,7 +80,7 @@ public class LocalizationNoticeScreen extends Screen {
 
         BbsmcCnInitClient.markAgreed();
         BbsmcCnInitClient.setupLanguageAndPacks(this.minecraft, languagePacks);
-        this.minecraft.setScreen(new TitleScreen());
+        this.minecraft.gui.setScreen(new TitleScreen());
     }
 
     @Override

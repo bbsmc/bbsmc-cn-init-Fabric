@@ -172,7 +172,7 @@ public class BbsmcCnInitClient implements ClientModInitializer {
             return;
         }
 
-        if (mc.screen == null && mc.level == null) {
+        if (mc.gui.screen() == null && mc.level == null) {
             return;
         }
 

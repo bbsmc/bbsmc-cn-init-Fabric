@@ -4,7 +4,7 @@
   "package": "net.bbsmc.cninit.mixin.client",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "MinecraftClientMixin",
+    "GuiMixin",
     "GameOptionsMixin"
   ],
   "injectors": {
