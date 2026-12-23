@@ -1,11 +1,13 @@
 package net.bbsmc.cninit.client;
 
+import com.google.common.collect.ImmutableList;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.server.packs.repository.Pack;
@@ -56,7 +58,7 @@ public class BbsmcCnInitClient implements ClientModInitializer {
             return null;
         }
         if (!configLoaded) {
-            loadConfig(Minecraft.getInstance());
+            loadConfig();
         }
         if (userAgreement) {
             return null;
@@ -101,30 +103,18 @@ public class BbsmcCnInitClient implements ClientModInitializer {
                     selected.add(p.getId());
                 }
 
-                // 末尾 = 最高优先级（FallbackResourceManager 从末尾向前查找资源）
-                // 快速判断：packsToEnable 是否已按相同顺序排在 selected 末尾，是就直接跳过
-                int n = packsToEnable.size();
-                int s = selected.size();
-                boolean alreadyAtTop = s >= n;
-                if (alreadyAtTop) {
-                    for (int i = 0; i < n; i++) {
-                        if (!packsToEnable.get(i).equals(selected.get(s - n + i))) {
-                            alreadyAtTop = false;
-                            break;
-                        }
-                    }
-                }
-
-                if (!alreadyAtTop) {
+                // 顺序由 PackRepositoryMixin 在加载前排好，这里只管汉化包没启用的情况。
+                // 只是顺序不对时不重载：大整合包重载一遍要多占几 GB 内存，会卡死在标题界面
+                if (!selected.containsAll(packsToEnable)) {
                     for (String packId : packsToEnable) {
                         selected.remove(packId);
                     }
                     selected.addAll(packsToEnable);
                     packRepository.setSelected(selected);
                     packsChanged = true;
-                    LOGGER.info("Promoted resource packs to highest priority: {}", packsToEnable);
+                    LOGGER.info("Enabled resource packs: {}", packsToEnable);
                 } else {
-                    LOGGER.debug("Resource packs already at highest priority, skipping reload");
+                    LOGGER.debug("Resource packs already enabled, skipping reload");
                 }
             }
         }
@@ -134,13 +124,35 @@ public class BbsmcCnInitClient implements ClientModInitializer {
         }
     }
 
-    private static void loadConfig(Minecraft mc) {
+    /**
+     * 把汉化包挪到列表末尾（末尾 = 最高优先级，FallbackResourceManager 从末尾向前查找资源）。
+     * 用户点过"继续"、或者列表里没有汉化包时原样返回。
+     */
+    public static List<Pack> promoteLanguagePacks(List<Pack> selected) {
+        loadConfig();
+        if (userAgreement || languagePacks.isEmpty()) return selected;
+
+        List<Pack> promoted = new ArrayList<>();
+        for (String packName : languagePacks) {
+            for (Pack p : selected) {
+                if (p.getId().equals("file/" + packName)) promoted.add(p);
+            }
+        }
+        if (promoted.isEmpty()) return selected;
+
+        List<Pack> result = new ArrayList<>(selected);
+        result.removeAll(promoted);
+        result.addAll(promoted);
+        return ImmutableList.copyOf(result);
+    }
+
+    private static synchronized void loadConfig() {
         if (configLoaded) {
             return;
         }
         configLoaded = true;
 
-        configFile = new File(mc.gameDirectory, "config/modpack_info.json");
+        configFile = new File(FabricLoader.getInstance().getGameDir().toFile(), "config/modpack_info.json");
         if (!configFile.exists()) {
             LOGGER.debug("modpack_info.json not found, skipping auto setup");
             userAgreement = true;
@@ -176,6 +188,6 @@ public class BbsmcCnInitClient implements ClientModInitializer {
             return;
         }
 
-        loadConfig(mc);
+        loadConfig();
     }
 }
